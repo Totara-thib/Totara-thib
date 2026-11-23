@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/brunobritodev/awesome-github-stats">
-    <img width="450px" alt="Thibaud's GitHub stats" src="https://awesome-github-stats.azurewebsites.net/user-stats/Totara-thib?theme=dark&background=2b2d42&border=2b2d42&title=4a90d9&ring=4a90d9&icon=4a90d9" />
+  <a href="https://github.com/anuraghazra/github-readme-stats">
+    <img width="450px" alt="Thibaud's GitHub stats" src="https://github-readme-stats.vercel.app/api?username=Totara-thib&show_icons=true&hide_border=true&bg_color=2b2d42&title_color=4a90d9&icon_color=4a90d9&ring_color=4a90d9&text_color=c9d1d9" />
   </a>
 </p>
 
