@@ -11,7 +11,7 @@ import urllib.request
 from xml.sax.saxutils import escape
 
 QUERY = """
-query($login: String!, $after: String) {
+query($login: String!) {
   user(login: $login) {
     name
     contributionsCollection { totalCommitContributions restrictedContributionsCount }
@@ -19,10 +19,6 @@ query($login: String!, $after: String) {
     merged: pullRequests(states: MERGED) { totalCount }
     issues { totalCount }
     repositoriesContributedTo(contributionTypes: [COMMIT, PULL_REQUEST, ISSUE, REPOSITORY]) { totalCount }
-    repositories(first: 100, after: $after, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC) {
-      nodes { stargazerCount }
-      pageInfo { hasNextPage endCursor }
-    }
   }
 }
 """
@@ -42,18 +38,9 @@ def gql(token, variables):
 
 
 def fetch(token, login):
-    stars, after, user = 0, None, None
-    while True:
-        page = gql(token, {"login": login, "after": after})
-        user = user or page
-        repos = page["repositories"]
-        stars += sum(n["stargazerCount"] for n in repos["nodes"])
-        if not repos["pageInfo"]["hasNextPage"]:
-            break
-        after = repos["pageInfo"]["endCursor"]
+    user = gql(token, {"login": login})
     cc = user["contributionsCollection"]
     return user["name"] or login, [
-        ("Total stars earned", stars),
         ("Commits (last 12 months)", cc["totalCommitContributions"] + cc["restrictedContributionsCount"]),
         ("Pull requests", user["pullRequests"]["totalCount"]),
         ("Pull requests merged", user["merged"]["totalCount"]),
