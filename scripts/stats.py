@@ -6,6 +6,7 @@ Usage: GITHUB_TOKEN=... python3 scripts/stats.py <login> <out.svg>
 """
 import json
 import os
+import re
 import sys
 import urllib.request
 from xml.sax.saxutils import escape
@@ -25,22 +26,60 @@ query($login: String!) {
 
 
 def gql(token, variables):
+    return post(token, QUERY, variables)["user"]
+
+
+def post(token, query, variables):
     req = urllib.request.Request(
         "https://api.github.com/graphql",
-        data=json.dumps({"query": QUERY, "variables": variables}).encode(),
+        data=json.dumps({"query": query, "variables": variables}).encode(),
         headers={"Authorization": f"bearer {token}", "User-Agent": "profile-stats"},
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         body = json.load(resp)
     if body.get("errors"):
         raise SystemExit(f"GraphQL error: {body['errors']}")
-    return body["data"]["user"]
+    return body["data"]
+
+
+SEARCH = """
+query($q: String!, $after: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $after) {
+    nodes { ... on PullRequest { title repository { nameWithOwner } } }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+"""
+
+# A merged PR counts as CI/CD hardening when its title is about tokens,
+# pinning, locking, secrets, workflow injection or the Plumber check.
+HARDENING = re.compile(
+    r"token|lock|pin|plumber|workflow|action|permission|secret|digest|checkout"
+    r"|archived|scope|harden|injection|interpolat|pull_request_target|\bci\b",
+    re.IGNORECASE,
+)
+# Our own and our former company's repositories are not "projects hardened".
+EXCLUDED_OWNERS = {"getplumber", "r2devops"}
+
+
+def hardened_projects(token, login):
+    q = f"author:{login} is:pr is:merged -user:{login} " + " ".join(f"-user:{o}" for o in EXCLUDED_OWNERS)
+    repos, after = set(), None
+    while True:
+        page = post(token, SEARCH, {"q": q, "after": after})["search"]
+        for pr in page["nodes"]:
+            if pr and HARDENING.search(pr["title"]):
+                repos.add(pr["repository"]["nameWithOwner"].lower())
+        if not page["pageInfo"]["hasNextPage"]:
+            return len(repos)
+        after = page["pageInfo"]["endCursor"]
 
 
 def fetch(token, login):
     user = gql(token, {"login": login})
     cc = user["contributionsCollection"]
     return user["name"] or login, [
+        ("Project CI/CD hardened", hardened_projects(token, login)),
         ("Commits (last 12 months)", cc["totalCommitContributions"] + cc["restrictedContributionsCount"]),
         ("Pull requests", user["pullRequests"]["totalCount"]),
         ("Pull requests merged", user["merged"]["totalCount"]),
